@@ -1,4 +1,5 @@
-name: CI
+
+name: CI-CD
 
 on:
   push:
@@ -48,25 +49,53 @@ jobs:
       - run: npm run build
 
   docker:
-    name: Docker images and Compose smoke test
+    name: Docker Compose test
     runs-on: ubuntu-latest
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
-      - name: Create .env from the example
-        run: cp .env.example .env
-      - name: Start the stack with Docker Compose
-        run: docker compose up -d --build
-      - name: Wait until the API answers through nginx
+      - run: cp .env.example .env
+      - run: docker compose up -d --build
+      - name: Health check
         run: |
           for i in $(seq 1 30); do
-            if curl -fs http://localhost:3000/api/health; then echo; exit 0; fi
+            if curl -fs http://localhost:3000/api/health; then
+              exit 0
+            fi
             sleep 2
           done
           docker compose logs
           exit 1
-      - name: Container status
-        run: docker compose ps
-      - name: Stop the stack
-        if: always()
+      - if: always()
         run: docker compose down -v
+
+  publish:
+    name: Publish to Docker Hub
+    runs-on: ubuntu-latest
+    needs: [backend, frontend, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: |
+            othmanihajer/roadify-backend:latest
+            othmanihajer/roadify-backend:${{ github.sha }}
+
+      - name: Build and push frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: true
+          tags: |
+            othmanihajer/roadify-frontend:latest
+            othmanihajer/roadify-frontend:${{ github.sha }}
