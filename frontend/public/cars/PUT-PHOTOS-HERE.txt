@@ -1,0 +1,4 @@
+Roadify now uses real hosted Unsplash photographs for the six demo fleet entries.
+The photo URLs are configured in backend/src/seed.js. The hero photo is configured in frontend/src/pages/Home.jsx.
+These are representative real vehicle photos; some are not guaranteed to show the exact year/trim listed.
+The browser needs an internet connection to load these hosted photos. Unsplash photo pages are free to use under the Unsplash License.
